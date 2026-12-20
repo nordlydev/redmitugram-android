@@ -75,7 +75,7 @@ public final class WebSocketTcpBridge {
             WebSocket ws = new WebSocketFactory()
                     .setConnectionTimeout(CONNECT_TIMEOUT_MS)
                     .createSocket(ENDPOINT)
-                    .setSubprotocol("binary")
+                    .addProtocol("binary")
                     .addListener(new WebSocketAdapter() {
                         @Override
                         public void onBinaryMessage(WebSocket websocket, byte[] binary) {
