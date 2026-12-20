@@ -130,9 +130,8 @@ public class OwpengramServers {
 
     public static List<OwpengramServer> listServers() {
         List<OwpengramServer> result = new ArrayList<>();
-        result.add(telegramServer());
+        // RedMituGram is intentionally pinned to the RedMitu-operated backend.
         result.add(owpengramServer());
-        result.addAll(loadCustomServers());
         return result;
     }
 
@@ -372,10 +371,19 @@ public class OwpengramServers {
         int mainDc = server.mainDcId > 0
                 ? server.mainDcId
                 : (server.isTelegram ? 2 : 1);
+        String connectionHost = server.host;
+        int connectionPort = server.port;
+        if (!server.isTelegram) {
+            // Cloudflare Tunnel proxies HTTP/WebSocket, not raw MTProto TCP.
+            // Keep tgnet's native obfuscated2 stream and carry it through a local
+            // TCP-to-WebSocket bridge instead.
+            connectionHost = "127.0.0.1";
+            connectionPort = WebSocketTcpBridge.ensureStarted();
+        }
         ConnectionsManager.native_applyServerConfig(
                 accountNum,
-                server.host,
-                server.port,
+                connectionHost,
+                connectionPort,
                 server.isTelegram,
                 mainDc,
                 key,
@@ -389,10 +397,10 @@ public class OwpengramServers {
      * reset auth keys so an already-authorized session keeps working.
      */
     public static void applyStoredServerToAccount(int accountNum) {
-        OwpengramServer server = getServerForAccount(accountNum);
-        if (server != null) {
-            applyServerToAccount(server, accountNum, false);
-        }
+        // Force every account onto the RedMitu server, including installations
+        // that previously selected the bundled Telegram or another backend.
+        setServerForAccount(ID_OWPENGRAM, accountNum);
+        applyServerToAccount(owpengramServer(), accountNum, false);
     }
 
     // --- Helpers ---
