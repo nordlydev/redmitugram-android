@@ -106,7 +106,7 @@ public class OwpengramServers {
         s.multiDc            = false;
         s.mainDcId           = 1;
         String cachedRsaKey = getPrefs().getString(KEY_BUILTIN_SERVER_RSA, null);
-        s.rsaPublicKey       = TextUtils.isEmpty(cachedRsaKey) ? OWPENGRAM_RSA_KEY : cachedRsaKey;
+        s.rsaPublicKey       = cachedRsaKey;
         s.rsaKeyFingerprint  = OWPENGRAM_RSA_FINGERPRINT;
         int cachedDc = getPrefs().getInt(KEY_BUILTIN_SERVER_DC, 1);
         s.mainDcId           = cachedDc > 0 ? cachedDc : 1;
@@ -370,8 +370,13 @@ public class OwpengramServers {
             // layer derives it from the PEM (we can't compute it in Java).
             key = server.rsaPublicKey;
             fingerprint = (server.rsaKeyFingerprint != 0) ? server.rsaKeyFingerprint : 0;
+        } else if (ID_OWPENGRAM.equals(server.id)) {
+            // Never attempt a handshake with the upstream project's key when
+            // our server's generated key has not yet been fetched over HTTPS.
+            FileLog.e("RedMituGram: server RSA key is not available yet");
+            return;
         } else {
-            // No key provided -> shared default owpengram key (fingerprint known).
+            // Legacy custom servers without their own key use the shared default.
             key = OWPENGRAM_RSA_KEY;
             fingerprint = OWPENGRAM_RSA_FINGERPRINT;
         }
