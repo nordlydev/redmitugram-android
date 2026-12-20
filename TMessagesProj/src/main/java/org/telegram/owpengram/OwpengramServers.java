@@ -60,8 +60,8 @@ public class OwpengramServers {
         customServersChangedListeners.remove(listener);
     }
 
-    private static final String DEFAULT_HOST = "57.128.193.50";
-    private static final int    DEFAULT_PORT = 2398;
+    private static final String DEFAULT_HOST = "tg.redmitu.loc.cc";
+    private static final int    DEFAULT_PORT = 443;
 
     // OwpenGram's own production server RSA key.
     static final String OWPENGRAM_RSA_KEY =
@@ -93,8 +93,8 @@ public class OwpengramServers {
     public static OwpengramServer owpengramServer() {
         OwpengramServer s = new OwpengramServer();
         s.id                 = ID_OWPENGRAM;
-        s.name               = "OwpenGram";
-        s.description        = "This is a test OwpenGram server.";
+        s.name               = "RedMituGram";
+        s.description        = "Official RedMituGram server.";
         s.host               = DEFAULT_HOST;
         s.port               = DEFAULT_PORT;
         s.isOfficial         = true;
