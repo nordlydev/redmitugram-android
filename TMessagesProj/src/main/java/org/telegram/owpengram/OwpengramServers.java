@@ -36,6 +36,10 @@ public class OwpengramServers {
     // KEY_CUSTOM_SERVERS entry to write a refreshed name/description/logo
     // back into. This holds those cosmetic overrides, keyed by server id.
     private static final String KEY_BUILTIN_IDENTITY = "builtin_identity";
+    private static final String KEY_BUILTIN_SERVER_RSA = "builtin_server_rsa";
+    private static final String KEY_BUILTIN_SERVER_DC = "builtin_server_dc";
+    private static boolean serverKeyFetchRunning = false;
+    private static final ArrayList<Integer> pendingServerKeyAccounts = new ArrayList<>();
 
     public static final String ID_OWPENGRAM = "owpengram";
     public static final String ID_TELEGRAM  = "telegram";
@@ -101,8 +105,11 @@ public class OwpengramServers {
         s.isTelegram         = false;
         s.multiDc            = false;
         s.mainDcId           = 1;
-        s.rsaPublicKey       = OWPENGRAM_RSA_KEY;
+        String cachedRsaKey = getPrefs().getString(KEY_BUILTIN_SERVER_RSA, null);
+        s.rsaPublicKey       = TextUtils.isEmpty(cachedRsaKey) ? OWPENGRAM_RSA_KEY : cachedRsaKey;
         s.rsaKeyFingerprint  = OWPENGRAM_RSA_FINGERPRINT;
+        int cachedDc = getPrefs().getInt(KEY_BUILTIN_SERVER_DC, 1);
+        s.mainDcId           = cachedDc > 0 ? cachedDc : 1;
         // Whatever the operator has since set on the server itself wins over
         // the shipped defaults -- see refreshServersInfo(). Only name,
         // description and logo: host/port/key above stay compiled-in.
@@ -399,8 +406,42 @@ public class OwpengramServers {
     public static void applyStoredServerToAccount(int accountNum) {
         // Force every account onto the RedMitu server, including installations
         // that previously selected the bundled Telegram or another backend.
+        String previousServerId = getServerIdForAccount(accountNum);
         setServerForAccount(ID_OWPENGRAM, accountNum);
-        applyServerToAccount(owpengramServer(), accountNum, false);
+
+        if (getPrefs().contains(KEY_BUILTIN_SERVER_RSA)) {
+            applyServerToAccount(owpengramServer(), accountNum,
+                    !ID_OWPENGRAM.equals(previousServerId));
+            return;
+        }
+
+        // The server generates its own RSA key. Fetch it from the HTTPS
+        // server-info endpoint before starting the native MTProto handshake.
+        if (!pendingServerKeyAccounts.contains(accountNum)) {
+            pendingServerKeyAccounts.add(accountNum);
+        }
+        if (serverKeyFetchRunning) {
+            return;
+        }
+        serverKeyFetchRunning = true;
+        fetchServerInfo(DEFAULT_HOST, DEFAULT_PORT, result -> {
+            serverKeyFetchRunning = false;
+            if (result == null) {
+                FileLog.e("RedMituGram: could not fetch server RSA key over HTTPS; MTProto login cannot start");
+                pendingServerKeyAccounts.clear();
+                return;
+            }
+            getPrefs().edit()
+                    .putString(KEY_BUILTIN_SERVER_RSA, result.rsaPublicKeyPem)
+                    .putInt(KEY_BUILTIN_SERVER_DC, result.dcId > 0 ? result.dcId : 1)
+                    .apply();
+            ArrayList<Integer> accounts = new ArrayList<>(pendingServerKeyAccounts);
+            pendingServerKeyAccounts.clear();
+            OwpengramServer configuredServer = owpengramServer();
+            for (Integer account : accounts) {
+                applyServerToAccount(configuredServer, account, true);
+            }
+        });
     }
 
     // --- Helpers ---
@@ -592,7 +633,10 @@ public class OwpengramServers {
             callback.run(null);
             return null;
         }
-        String url = "http://" + host + ":" + port + "/owpengram/server-info";
+        // Fetch the RedMitu server public key only over certificate-validated HTTPS.
+        String url = DEFAULT_HOST.equalsIgnoreCase(host) && port == DEFAULT_PORT
+                ? "https://" + host + "/owpengram/server-info"
+                : "http://" + host + ":" + port + "/owpengram/server-info";
         org.telegram.ui.web.HttpGetTask task = new org.telegram.ui.web.HttpGetTask(body -> {
             if (body == null) {
                 callback.run(null);
