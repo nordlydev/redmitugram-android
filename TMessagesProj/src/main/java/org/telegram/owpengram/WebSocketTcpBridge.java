@@ -20,7 +20,7 @@ import java.net.Socket;
  */
 public final class WebSocketTcpBridge {
     private static final String ENDPOINT = "wss://tg.redmitu.loc.cc/apiws";
-    private static final int CONNECT_TIMEOUT_MS = 15000;
+    private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int BUFFER_SIZE = 32768;
 
     private static ServerSocket listener;
